@@ -88,6 +88,7 @@ public sealed class ServicioRecordatorios(IRecordatorioRepositorio repositorio, 
             r.Hecho = true;
 
         r.PospuestoHasta = null;
+        r.VecesPospuesto = 0;
         r.ActualizadoEn = ahora;
         await repositorio.ActualizarAsync(r);
         Reprogramar(r, ahora);
@@ -108,9 +109,22 @@ public sealed class ServicioRecordatorios(IRecordatorioRepositorio repositorio, 
     /// <summary>"Mañana": un nuevo aviso mañana a la misma hora (HU-21).</summary>
     public Task PosponerHastaMananaAsync(Recordatorio r, DateTime ahora) => PosponerAsync(r, ahora.AddDays(1), ahora);
 
+    /// <summary>Posponer a un día y una hora elegidos (hoja "Posponer"). Cuenta como una pospuesta más.</summary>
+    public Task PosponerHastaAsync(Recordatorio r, DateTime hasta, DateTime ahora) => PosponerAsync(r, hasta, ahora);
+
     private async Task PosponerAsync(Recordatorio r, DateTime hasta, DateTime ahora)
     {
         r.PospuestoHasta = hasta;
+        r.VecesPospuesto++;
+        r.ActualizadoEn = ahora;
+        await repositorio.ActualizarAsync(r);
+        Reprogramar(r, ahora);
+    }
+
+    /// <summary>"Dejar de repetir": se queda con su fecha actual y ya no pasa a la siguiente.</summary>
+    public async Task DejarDeRepetirAsync(Recordatorio r, DateTime ahora)
+    {
+        r.Repeticion = Repeticion.Ninguna;
         r.ActualizadoEn = ahora;
         await repositorio.ActualizarAsync(r);
         Reprogramar(r, ahora);
@@ -125,6 +139,7 @@ public sealed class ServicioRecordatorios(IRecordatorioRepositorio repositorio, 
         r.Titulo = r.Titulo.Trim();
         r.AnclaDia = r.FechaHora?.Day;
         r.PospuestoHasta = null;
+        r.VecesPospuesto = 0;
         r.ActualizadoEn = ahora;
         await repositorio.ActualizarAsync(r);
         Reprogramar(r, ahora);

@@ -1,0 +1,118 @@
+@using System.Globalization
+
+<div class="hoja-fondo" @onclick="OnCerrar"></div>
+<div class="hoja" role="dialog" aria-label="Opciones del recordatorio">
+    <div class="agarre"></div>
+    <h3>@Recordatorio.Titulo</h3>
+    <p class="hoja-sub">@FormatoFechas.Cuando(Recordatorio, Ahora)@(Repite ? " · " + FormatoFechas.EtiquetaRepeticion(Recordatorio) : "")</p>
+
+    @if (!_posponiendo)
+    {
+        <button type="button" class="op op-principal" @onclick="OnHecho">
+            @((MarkupString)Iconos.Svg(Recordatorio.Hecho ? "undo" : "check", 20))
+            @(Recordatorio.Hecho ? "Devolver a la lista" : Repite ? "Hecho por hoy" : "Hecho")
+            @if (!Recordatorio.Hecho && Repite)
+            {
+                <small>pasa a la siguiente</small>
+            }
+        </button>
+        <button type="button" class="op" @onclick="AbrirPosponer">
+            @((MarkupString)Iconos.Svg("calendar", 20))Posponer<small>1 hora, mañana…</small>
+        </button>
+        <button type="button" class="op" @onclick="OnCambiar">
+            @((MarkupString)Iconos.Svg("pen", 20))Cambiar<small>título, día, hora, tema</small>
+        </button>
+        @if (Repite)
+        {
+            <button type="button" class="op" @onclick="OnDejarDeRepetir">
+                @((MarkupString)Iconos.Svg("undo", 20))Dejar de repetir
+            </button>
+        }
+        <button type="button" class="op op-peligro" @onclick="OnEliminar">
+            @((MarkupString)Iconos.Svg("trash", 20))Eliminar
+        </button>
+    }
+    else
+    {
+        <button type="button" class="volver-hoja" @onclick="() => _posponiendo = false">
+            @((MarkupString)Iconos.Svg("back", 16))Volver
+        </button>
+
+        @if (Recordatorio.VecesPospuesto >= VecesMaximas)
+        {
+            <p class="aviso-ambar">Ya lo pospusiste @Recordatorio.VecesPospuesto veces. Mejor elige un día y una hora fijos, y así Suelta insiste en ese momento.</p>
+            <span class="etiqueta">ELIGE CUÁNDO</span>
+        }
+        else
+        {
+            <div class="rapidos">
+                <button type="button" @onclick="() => OnPosponer.InvokeAsync(Ahora.AddHours(1))">En 1 hora</button>
+                <button type="button" @onclick="() => OnPosponer.InvokeAsync(Ahora.AddDays(1))">Mañana</button>
+            </div>
+            <span class="etiqueta">O ELIGE OTRO MOMENTO</span>
+        }
+
+        <div class="fila-doble">
+            <input class="entrada" type="date" min="@Hoy" value="@_fecha" aria-label="Día"
+                   @onchange="e => _fecha = e.Value?.ToString() ?? string.Empty" />
+            <input class="entrada" type="time" value="@_hora" aria-label="Hora"
+                   @onchange="e => _hora = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        @if (_error)
+        {
+            <p class="mensaje">Elige un día y una hora que todavía no hayan pasado</p>
+        }
+
+        <button type="button" class="boton-primario" @onclick="PasarAEseMomento">
+            @((MarkupString)Iconos.Svg("check", 18))Pasar a ese momento
+        </button>
+    }
+</div>
+
+@code {
+    private const int VecesMaximas = 3;
+
+    [Parameter, EditorRequired] public Recordatorio Recordatorio { get; set; } = default!;
+    [Parameter, EditorRequired] public DateTime Ahora { get; set; }
+    [Parameter] public EventCallback OnHecho { get; set; }
+    [Parameter] public EventCallback<DateTime> OnPosponer { get; set; }
+    [Parameter] public EventCallback OnCambiar { get; set; }
+    [Parameter] public EventCallback OnDejarDeRepetir { get; set; }
+    [Parameter] public EventCallback OnEliminar { get; set; }
+    [Parameter] public EventCallback OnCerrar { get; set; }
+
+    private bool _posponiendo;
+    private bool _error;
+    private string _fecha = "";
+    private string _hora = "";
+
+    private bool Repite => Recordatorio.Repeticion != Repeticion.Ninguna;
+
+    private static string Hoy => ZonaLima.Ahora().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    // Por defecto: mañana a la misma hora del recordatorio (o a las 8:00 si no tiene hora).
+    private void AbrirPosponer()
+    {
+        var base_ = Ahora.AddDays(1);
+        var hora = Recordatorio.FechaHora is { } fh && !Recordatorio.SinHora ? fh.TimeOfDay : new TimeSpan(8, 0, 0);
+        _fecha = base_.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        _hora = hora.ToString(@"hh\:mm", CultureInfo.InvariantCulture);
+        _error = false;
+        _posponiendo = true;
+    }
+
+    private async Task PasarAEseMomento()
+    {
+        var hayFecha = DateOnly.TryParseExact(_fecha, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fecha);
+        var hayHora = TimeOnly.TryParseExact(_hora, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var hora);
+
+        if (!hayFecha || !hayHora || fecha.ToDateTime(hora) <= Ahora)
+        {
+            _error = true;
+            return;
+        }
+
+        await OnPosponer.InvokeAsync(fecha.ToDateTime(hora));
+    }
+}

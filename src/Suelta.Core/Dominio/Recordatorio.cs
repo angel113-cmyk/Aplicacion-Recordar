@@ -28,6 +28,12 @@ public class Recordatorio
     /// </summary>
     public DateTime? PospuestoHasta { get; set; }
 
+    /// <summary>
+    /// Cuántas veces se pospuso seguidas. Con 3 o más la app pide un día y una hora fijos.
+    /// shortcut: solo vive en el teléfono (no se sincroniza), subir al servidor si se quiere compartir entre equipos.
+    /// </summary>
+    public int VecesPospuesto { get; set; }
+
     public decimal? Monto { get; set; }
     public string Dijiste { get; set; } = "";
     public bool Hecho { get; set; }

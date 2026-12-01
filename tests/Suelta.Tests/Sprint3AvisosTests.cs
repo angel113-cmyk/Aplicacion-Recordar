@@ -274,6 +274,34 @@ public sealed class ServicioAvisosTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Posponer_cuenta_las_veces_y_hecho_las_reinicia()
+    {
+        var r = await Guardar("mañana pagar el recibo a las 5 pm");
+        var ahoraAviso = new DateTime(2026, 10, 30, 17, 0, 0);
+
+        await _servicio.PosponerUnaHoraAsync(r, ahoraAviso);
+        await _servicio.PosponerHastaAsync(r, new DateTime(2026, 11, 2, 8, 0, 0), ahoraAviso);
+        Assert.Equal(2, (await _servicio.ObtenerAsync(r.Id))!.VecesPospuesto);
+        Assert.Equal(new DateTime(2026, 11, 2, 8, 0, 0), Assert.Single(_programador.Programados).Cuando);
+
+        await _servicio.MarcarHechoAsync(r, ahoraAviso);
+        Assert.Equal(0, (await _servicio.ObtenerAsync(r.Id))!.VecesPospuesto);
+    }
+
+    [Fact]
+    public async Task Dejar_de_repetir_conserva_la_fecha_y_quita_la_repeticion()
+    {
+        var r = await Guardar("todos los días a las 8 am pastilla");
+        var fecha = r.FechaHora;
+
+        await _servicio.DejarDeRepetirAsync(r, new DateTime(2026, 10, 29, 7, 0, 0));
+
+        var guardado = (await _servicio.ObtenerAsync(r.Id))!;
+        Assert.Equal(Repeticion.Ninguna, guardado.Repeticion);
+        Assert.Equal(fecha, guardado.FechaHora);
+    }
+
+    [Fact]
     public async Task Marcar_hecho_un_aviso_pospuesto_lo_cancela()
     {
         var r = await Guardar("mañana pagar el recibo a las 5 pm");

@@ -427,7 +427,11 @@ svg.i {
 /* ---------- inicio: el orbe ---------- */
 
 .inicio {
-    padding-bottom: calc(var(--seguro-abajo) + 100px);
+    padding-bottom: calc(var(--seguro-abajo) + 24px);
+}
+
+.inicio .decir {
+    justify-content: center;
 }
 
 .cima {
@@ -661,6 +665,44 @@ svg.i {
     opacity: 0.85;
 }
 
+/* Onda de sonido decorativa mientras se graba (no mide el volumen real). */
+.onda {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 40px;
+    margin-top: 14px;
+}
+
+.onda span {
+    width: 3px;
+    height: 100%;
+    border-radius: 3px;
+    background: #fff;
+    animation: barra-onda 0.9s ease-in-out infinite;
+    animation-delay: calc(var(--i) * -0.07s);
+}
+
+@keyframes barra-onda {
+    0%, 100% { transform: scaleY(0.15); }
+    50% { transform: scaleY(1); }
+}
+
+.punto-rec {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: #ff5a6e;
+    animation: late-rec 1s ease-in-out infinite;
+}
+
+@keyframes late-rec {
+    50% { opacity: 0.25; }
+}
+
 .revision-acciones {
     width: 100%;
     display: flex;
@@ -672,50 +714,138 @@ svg.i {
     flex: 1;
 }
 
-/* ---------- barra de navegación flotante ---------- */
+/* ---------- menú flotante: botón abajo a la derecha que abre las secciones ---------- */
 
-.nav {
+.menu-fondo {
     position: fixed;
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(calc(100% - 28px), 480px);
-    bottom: calc(16px + var(--seguro-abajo));
-    height: 66px;
-    border-radius: 26px;
+    inset: 0;
+    z-index: 6;
+}
+
+.fab-zona {
+    position: fixed;
+    right: max(12px, calc((100vw - 520px) / 2 + 12px));
+    bottom: calc(18px + var(--seguro-abajo));
+    z-index: 7;
     display: flex;
-    align-items: center;
-    justify-content: space-around;
-    z-index: 5;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 11px;
 }
 
-.nav.sobre-hero {
-    color: #fff;
+.fab {
+    width: 53px;
+    height: 53px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
 }
 
-.nav.sobre-clara {
-    background: #fff;
-    color: var(--tinta);
-    box-shadow: 0 10px 30px rgba(43, 30, 184, 0.18);
-}
-
-.nav button {
+.menu-pildora {
+    width: 69px;
+    padding: 8px 0;
+    border-radius: 34px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
-    font-size: 0.72rem;
+    animation: aparece 0.2s ease;
+}
+
+.menu-pildora button {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 2px;
+    font-size: 0.68rem;
     font-weight: 700;
     opacity: 0.6;
-    padding: 6px 14px;
-    border-radius: 16px;
 }
 
-.nav button.activo {
+.menu-pildora button.activo {
     opacity: 1;
+    font-weight: 900;
 }
 
-.nav.sobre-clara button.activo {
+.fab-zona.sobre-hero .fab,
+.fab-zona.sobre-hero .menu-pildora {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+.fab-zona.sobre-clara .fab,
+.fab-zona.sobre-clara .menu-pildora {
+    background: #fff;
+    color: var(--tinta);
+    box-shadow: 0 10px 30px rgba(43, 30, 184, 0.22);
+}
+
+.fab-zona.sobre-clara .menu-pildora button.activo {
     color: var(--indigo);
+}
+
+/* ---------- inicio: mini-lista de lo que viene ---------- */
+
+.mini-lista {
+    width: 100%;
+    margin: 22px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mini-lista li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+    text-align: left;
+}
+
+.mini-lista b {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-weight: 800;
+    font-size: 1.02rem;
+}
+
+.mini-lista li > span:last-child {
+    flex: none;
+    font-weight: 700;
+    font-size: 0.88rem;
+    opacity: 0.85;
+}
+
+.mini-punto {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #cfcaff;
+}
+
+/* ---------- hoja de escribir: frases de ejemplo ---------- */
+
+.ejemplos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ejemplos button {
+    padding: 9px 14px;
+    border-radius: 99px;
+    background: var(--lavanda);
+    color: var(--tinta);
+    font-weight: 700;
+    font-size: 0.85rem;
 }
 
 /* ---------- listas ---------- */
@@ -1274,6 +1404,82 @@ svg.i {
     font-weight: 900;
     font-size: 1.5rem;
     letter-spacing: -0.04em;
+}
+
+/* ---------- hoja de opciones de un recordatorio ---------- */
+
+.hoja-sub {
+    margin-top: -8px;
+    color: var(--tinta-suave);
+    font-weight: 700;
+    font-size: 0.88rem;
+}
+
+.op {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 15px 16px;
+    border-radius: 18px;
+    background: var(--lavanda);
+    color: var(--tinta);
+    font-weight: 800;
+    font-size: 1rem;
+    text-align: left;
+}
+
+.op small {
+    margin-left: auto;
+    font-weight: 600;
+    font-size: 0.75rem;
+    color: var(--tinta-suave);
+}
+
+.op-principal {
+    background: var(--indigo);
+    color: #fff;
+}
+
+.op-principal small {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.op-peligro {
+    color: var(--error);
+}
+
+.volver-hoja {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--indigo);
+    font-weight: 800;
+    font-size: 0.9rem;
+}
+
+.rapidos {
+    display: flex;
+    gap: 10px;
+}
+
+.rapidos button {
+    flex: 1;
+    padding: 13px;
+    border-radius: 16px;
+    background: var(--lavanda);
+    color: var(--tinta);
+    font-weight: 800;
+}
+
+.aviso-ambar {
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: #fff1cf;
+    color: #7a4b00;
+    font-weight: 700;
+    font-size: 0.88rem;
 }
 
 .campo {
