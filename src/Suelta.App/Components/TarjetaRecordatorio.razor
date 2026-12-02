@@ -23,7 +23,7 @@
 
         <button type="button"
                 class="check @(Recordatorio.Hecho ? "marcado" : "")"
-                aria-label="Opciones del recordatorio"
+                aria-label="Marcar como hecho"
                 @onclick="() => OnHecho.InvokeAsync(Recordatorio)"
                 @onclick:stopPropagation="true">
             @((MarkupString)Iconos.Svg("check", 18))
@@ -42,6 +42,7 @@
                 <p>@aviso</p>
             }
             <div class="fila-acciones">
+                <button type="button" class="accion" @onclick="() => OnOpciones.InvokeAsync(Recordatorio)" @onclick:stopPropagation="true">Opciones</button>
                 <button type="button" class="accion" @onclick="() => OnEditar.InvokeAsync(Recordatorio)" @onclick:stopPropagation="true">Editar</button>
                 <button type="button" class="accion accion-peligro" @onclick="() => OnEliminar.InvokeAsync(Recordatorio)" @onclick:stopPropagation="true">Eliminar</button>
             </div>
@@ -53,6 +54,7 @@
     [Parameter, EditorRequired] public Recordatorio Recordatorio { get; set; } = default!;
     [Parameter, EditorRequired] public DateTime Ahora { get; set; }
     [Parameter] public EventCallback<Recordatorio> OnHecho { get; set; }
+    [Parameter] public EventCallback<Recordatorio> OnOpciones { get; set; }
     [Parameter] public EventCallback<Recordatorio> OnEditar { get; set; }
     [Parameter] public EventCallback<Recordatorio> OnEliminar { get; set; }
 

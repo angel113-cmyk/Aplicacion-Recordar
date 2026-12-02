@@ -22,6 +22,10 @@ public class Recordatorio
     /// </summary>
     public int? AnclaDia { get; set; }
 
+    /// <summary>Cada cuántos días, semanas o meses se repite ("cada 2 semanas" = 2).</summary>
+    /// <remarks>shortcut: solo vive en el teléfono (no se sincroniza), subir al servidor junto con una migración si se quiere respaldar.</remarks>
+    public int Intervalo { get; set; } = 1;
+
     /// <summary>
     /// Cuándo vuelve a avisar tras tocar "En 1 hora" o "Mañana" (HU-21). Posponer no cambia
     /// la fecha original del recordatorio, solo el aviso.

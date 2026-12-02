@@ -20,7 +20,7 @@ public static class Repeticiones
 
         for (var i = 0; i < MaximoDePasos; i++)
         {
-            actual = Avanzar(actual, r.Repeticion, ancla);
+            actual = Avanzar(actual, r.Repeticion, ancla, Math.Max(1, r.Intervalo));
             if (YaEsFutura(actual, r.SinHora, ahora)) return actual;
         }
 
@@ -30,11 +30,11 @@ public static class Repeticiones
     private static bool YaEsFutura(DateTime fecha, bool sinHora, DateTime ahora) =>
         sinHora ? DateOnly.FromDateTime(fecha) > DateOnly.FromDateTime(ahora) : fecha > ahora;
 
-    private static DateTime Avanzar(DateTime fecha, Repeticion repeticion, int ancla) => repeticion switch
+    private static DateTime Avanzar(DateTime fecha, Repeticion repeticion, int ancla, int cada) => repeticion switch
     {
-        Repeticion.Diaria => fecha.AddDays(1),
-        Repeticion.Semanal => fecha.AddDays(7),
-        Repeticion.Mensual => ConDia(fecha.AddDays(-fecha.Day + 1).AddMonths(1), fecha, ancla),
+        Repeticion.Diaria => fecha.AddDays(cada),
+        Repeticion.Semanal => fecha.AddDays(7 * cada),
+        Repeticion.Mensual => ConDia(fecha.AddDays(-fecha.Day + 1).AddMonths(cada), fecha, ancla),
         _ => ConDia(new DateTime(fecha.Year + 1, fecha.Month, 1), fecha, ancla),
     };
 

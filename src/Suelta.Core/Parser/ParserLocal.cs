@@ -60,6 +60,56 @@ public static class ParserLocal
         (Categoria.Citas, new Regex(@"\b(?:cita|reunion|entrevista|junta|clase|examen)\b", Opc)),
     ];
 
+    private static readonly Regex RxEnDuracion = new(
+        @"\ben\s+(?<n>\d+|una?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta|media)\s+(?<u>horas?|minutos?)\b", Opc);
+    private static readonly Regex RxEnDias = new(@"\ben\s+(?<n>\d+|un|dos|tres|cuatro|cinco|seis|siete|diez|quince)\s+dias?\b", Opc);
+    private static readonly Regex RxFinDeMes = new(@"\b(?:a\s+)?(?:fin(?:es)?|final(?:es)?)\s+(?:de|del)\s+mes\b", Opc);
+    private static readonly Regex RxCadaN = new(
+        @"\bcada\s+(?<n>\d+|dos|tres|cuatro|cinco|seis|siete|ocho|diez|quince)\s+(?<u>dias|semanas|meses)\b", Opc);
+    private static readonly Regex RxDiaDeCadaMes = new(
+        @"\b(?:(?:el|los)\s+)?(?:dia\s+)?(?<d>\d{1,2})\s+de\s+cada\s+mes\b|\bcada\s+mes\s+(?:el\s+)?(?:dia\s+)?(?<d>\d{1,2})\b", Opc);
+    private static readonly Regex RxVariosDias = new(
+        @"\b(?:cada|todos\s+los|todas\s+las|los)\s+(?:" + Dias + @")s?(?:\s*(?:,|y|e)\s*(?:" + Dias + @")s?)+\b", Opc);
+    private static readonly Regex RxDia = new(@"\b(?:" + Dias + @")\b", Opc);
+
+    private static readonly Dictionary<string, int> Cantidades = new()
+    {
+        ["un"] = 1, ["una"] = 1, ["uno"] = 1, ["dos"] = 2, ["tres"] = 3, ["cuatro"] = 4, ["cinco"] = 5, ["seis"] = 6,
+        ["siete"] = 7, ["ocho"] = 8, ["nueve"] = 9, ["diez"] = 10, ["quince"] = 15, ["veinte"] = 20, ["treinta"] = 30,
+    };
+
+    // Números escritos con letras que el parser sabe leer: montos ("ochenta y cinco soles") y horas ("a las ocho").
+    private const string Palabra = "(?:uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|veintiuno|veintidos|veintitres|veinticuatro|veinticinco|veintiseis|veintisiete|veintiocho|veintinueve|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos|trescientos|cuatrocientos|quinientos|seiscientos|setecientos|ochocientos|novecientos)";
+    private static readonly Regex RxMontoEnLetras = new(@"\b" + Palabra + @"(?:\s+" + Palabra + @")*(?:\s+y\s+" + Palabra + @")?(?=\s+soles?\b)", Opc);
+    private static readonly Regex RxHoraEnLetras = new(@"(?<=\ba\s+las?\s+)(?:una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\b", Opc);
+    private static readonly Dictionary<string, int> Valores = new()
+    {
+        ["uno"] = 1, ["una"] = 1, ["dos"] = 2, ["tres"] = 3, ["cuatro"] = 4, ["cinco"] = 5, ["seis"] = 6, ["siete"] = 7, ["ocho"] = 8,
+        ["nueve"] = 9, ["diez"] = 10, ["once"] = 11, ["doce"] = 12, ["trece"] = 13, ["catorce"] = 14, ["quince"] = 15,
+        ["dieciseis"] = 16, ["diecisiete"] = 17, ["dieciocho"] = 18, ["diecinueve"] = 19, ["veinte"] = 20, ["veintiuno"] = 21,
+        ["veintidos"] = 22, ["veintitres"] = 23, ["veinticuatro"] = 24, ["veinticinco"] = 25, ["veintiseis"] = 26,
+        ["veintisiete"] = 27, ["veintiocho"] = 28, ["veintinueve"] = 29, ["treinta"] = 30, ["cuarenta"] = 40, ["cincuenta"] = 50,
+        ["sesenta"] = 60, ["setenta"] = 70, ["ochenta"] = 80, ["noventa"] = 90, ["cien"] = 100, ["ciento"] = 100,
+        ["doscientos"] = 200, ["trescientos"] = 300, ["cuatrocientos"] = 400, ["quinientos"] = 500, ["seiscientos"] = 600,
+        ["setecientos"] = 700, ["ochocientos"] = 800, ["novecientos"] = 900,
+    };
+
+    private static string NumerosEnLetras(string s)
+    {
+        s = Reemplazar(s, RxMontoEnLetras, m => m.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(Valores.ContainsKey).Sum(w => Valores[w]).ToString(CultureInfo.InvariantCulture));
+        return Reemplazar(s, RxHoraEnLetras, m => Valores[m.Value].ToString(CultureInfo.InvariantCulture));
+    }
+
+    // Busca en el texto sin tildes (mismo largo) y reemplaza en el original, de atrás hacia adelante.
+    private static string Reemplazar(string s, Regex rx, Func<Match, string> nuevo)
+    {
+        foreach (var m in rx.Matches(Texto.Normalizar(s)).Reverse())
+            s = s.Remove(m.Index, m.Length).Insert(m.Index, nuevo(m));
+        return s;
+    }
+
+    private static int Cantidad(string n) => int.TryParse(n, out var v) ? v : Cantidades[n];
+
     private static readonly Regex RxClitico = new(@"^(?<v>\p{L}{3,})ale\b\s*(?:(?:un|una|unos|unas)\s+)?(?<resto>.*)$", Opc);
     private static readonly Regex RxFinDeSemana = new(@"\b(?:los\s+|todos\s+los\s+)?fines?\s+de\s+semana\b", Opc);
     private static readonly Regex RxSeparador = new(
@@ -73,16 +123,16 @@ public static class ParserLocal
     {
         var original = (frase ?? "").Trim();
 
-        // "Los fines de semana" se guarda como sábado y domingo.
-        var fin = RxFinDeSemana.Match(Texto.Normalizar(original));
-        if (fin.Success)
+        // "Los fines de semana" o "lunes y miércoles": un recordatorio por cada día.
+        var normalizado = Texto.Normalizar(original);
+        var repetidos = RxFinDeSemana.Match(normalizado);
+        var diasRep = repetidos.Success ? new[] { "sábado", "domingo" } : null;
+        if (!repetidos.Success && (repetidos = RxVariosDias.Match(normalizado)).Success)
+            diasRep = RxDia.Matches(repetidos.Value).Select(d => d.Value).Distinct().ToArray();
+        if (diasRep is not null)
         {
-            var sinFin = (original.Remove(fin.Index, fin.Length) + " ").Trim();
-            return
-            [
-                Interpretar($"{sinFin} cada sábado", ahora) with { Dijiste = original },
-                Interpretar($"{sinFin} cada domingo", ahora) with { Dijiste = original },
-            ];
+            var sinDias = (original.Remove(repetidos.Index, repetidos.Length) + " ").Trim();
+            return diasRep.Select(d => Interpretar($"{sinDias} cada {d}", ahora) with { Dijiste = original }).ToList();
         }
 
         var partes = Dividir(original, ahora);
@@ -132,7 +182,8 @@ public static class ParserLocal
 
     public static ResultadoParser Interpretar(string frase, DateTime ahora, ContextoFrase? contexto = null)
     {
-        var original = (frase ?? "").Trim();
+        var dijo = (frase ?? "").Trim();
+        var original = NumerosEnLetras(dijo);
         var t = new Texto(original);
         var hoy = DateOnly.FromDateTime(ahora);
 
@@ -146,8 +197,17 @@ public static class ParserLocal
         TimeOnly? hora = null;
         DateOnly? fecha = null;
 
-        m = t.Consumir(RxHoraALas) ?? t.Consumir(RxHoraAmPm) ?? t.Consumir(RxHora24);
-        if (m is not null)
+        // "En 2 horas" o "en media hora": fecha y hora salen de ahora, redondeadas a 5 minutos.
+        if ((m = t.Consumir(RxEnDuracion)) is not null)
+        {
+            var cuanto = m.Groups["n"].Value == "media" ? 0.5 : Cantidad(m.Groups["n"].Value);
+            var enHoras = m.Groups["u"].Value.StartsWith('h');
+            var llegada = ahora.AddMinutes(Math.Round(enHoras ? cuanto * 60 : cuanto));
+            llegada = new DateTime(llegada.Year, llegada.Month, llegada.Day, llegada.Hour, llegada.Minute, 0).AddMinutes((5 - llegada.Minute % 5) % 5);
+            fecha = DateOnly.FromDateTime(llegada);
+            hora = TimeOnly.FromDateTime(llegada);
+        }
+        else if ((m = t.Consumir(RxHoraALas) ?? t.Consumir(RxHoraAmPm) ?? t.Consumir(RxHora24)) is not null)
         {
             var hTxt = m.Groups["h"].Value;
             var h = hTxt == "una" ? 1 : int.Parse(hTxt, CultureInfo.InvariantCulture);
@@ -177,9 +237,20 @@ public static class ParserLocal
 
         // --- repetición ---
         var repeticion = Repeticion.Ninguna;
+        var intervalo = 1;
         DayOfWeek? diaSemanaRep = null;
 
-        if ((m = t.Consumir(RxSemanalDia)) is not null)
+        if ((m = t.Consumir(RxCadaN)) is not null)
+        {
+            intervalo = Math.Max(1, Cantidad(m.Groups["n"].Value));
+            repeticion = m.Groups["u"].Value[0] switch { 'd' => Repeticion.Diaria, 's' => Repeticion.Semanal, _ => Repeticion.Mensual };
+        }
+        else if ((m = t.Consumir(RxDiaDeCadaMes)) is not null)
+        {
+            repeticion = Repeticion.Mensual;
+            fecha ??= ProximoDiaDelMes(int.Parse(m.Groups["d"].Value, CultureInfo.InvariantCulture), hoy);
+        }
+        else if ((m = t.Consumir(RxSemanalDia)) is not null)
         {
             repeticion = Repeticion.Semanal;
             diaSemanaRep = ADayOfWeek(m.Groups["dow"].Value);
@@ -195,6 +266,8 @@ public static class ParserLocal
             if (t.Consumir(RxPasadoManana) is not null) fecha = hoy.AddDays(2);
             else if (t.Consumir(RxManana) is not null) fecha = hoy.AddDays(1);
             else if (t.Consumir(RxHoy) is not null) fecha = hoy;
+            else if (t.Consumir(RxFinDeMes) is not null) fecha = new DateOnly(hoy.Year, hoy.Month, DateTime.DaysInMonth(hoy.Year, hoy.Month));
+            else if ((m = t.Consumir(RxEnDias)) is not null) fecha = hoy.AddDays(Cantidad(m.Groups["n"].Value));
             else if ((m = t.Consumir(RxDiaMes)) is not null)
                 fecha = ResolverDiaMes(m, hoy);
             else if ((m = t.Consumir(RxDiaSemana)) is not null)
@@ -257,7 +330,7 @@ public static class ParserLocal
         var opciones = faltan.Contains(DatoFaltante.Accion) && titulo.Length > 0 ? Aclaraciones.Para(titulo) : null;
 
         return new ResultadoParser(
-            original,
+            dijo,
             original,
             titulo,
             fechaHora,
@@ -269,7 +342,8 @@ public static class ParserLocal
             faltan,
             ConstruirPregunta(faltan, titulo, nombreCumple),
             nombreCumple,
-            opciones);
+            opciones,
+            intervalo);
     }
 
     /// <summary>
@@ -477,8 +551,39 @@ public static class ParserLocal
         _ => DayOfWeek.Sunday,
     };
 
+    private static readonly Regex RxPregunta = new(@"^(?:que\s+(?:hora|dia|fecha)\b|cual\s+es\b|cuanto\b|como\s+esta\b|hola\b|hello\b|hi\b|what\b|how\b|where\b|who\b|when\b|why\b)", Opc);
+    private static readonly Regex RxIngles = new(@"\b(?:the|and|remind|tomorrow|today|at|to|my|call|buy|pay|meeting|tonight)\b", Opc);
+
+    /// <summary>Por qué la frase no se guarda (una pregunta o inglés), o null si se puede interpretar.</summary>
+    public static string? MotivoDeRechazo(string frase)
+    {
+        var n = Texto.Normalizar(frase).TrimStart(' ', '¿', '¡');
+        if (RxPregunta.IsMatch(n)) return "Yo solo anoto y recuerdo. Dime qué quieres soltar.";
+        if (RxIngles.Matches(n).Count >= 2) return "Por ahora te entiendo en español.";
+        return null;
+    }
+
+    /// <summary>Palabras que la persona enseñó cambiando el tema de un recordatorio ("zapatillas" va en Compras).</summary>
+    public static Dictionary<string, Categoria> Aprendidas { get; } = new();
+
+    private static readonly HashSet<string> PalabrasNoAprender = ["para", "como", "cumpleanos", "cumplea"];
+
+    private static IEnumerable<string> PalabrasLargas(string normalizado) =>
+        Regex.Split(normalizado, @"[^a-z0-9ñ]+").Where(w => w.Length > 3 && !PalabrasNoAprender.Contains(w));
+
+    /// <summary>La próxima vez que aparezcan estas palabras, el recordatorio irá a ese tema.</summary>
+    public static void Aprender(string titulo, Categoria categoria)
+    {
+        foreach (var w in PalabrasLargas(Texto.Normalizar(titulo)))
+            Aprendidas[w] = categoria;
+    }
+
     private static Categoria DetectarCategoria(string normalizado)
     {
+        foreach (var w in PalabrasLargas(normalizado))
+            if (Aprendidas.TryGetValue(w, out var aprendida))
+                return aprendida;
+
         foreach (var (cat, rx) in ReglasCategoria)
             if (rx.IsMatch(normalizado))
                 return cat;

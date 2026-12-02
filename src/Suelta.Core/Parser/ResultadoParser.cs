@@ -35,7 +35,8 @@ public sealed record ResultadoParser(
     IReadOnlyList<DatoFaltante> Faltan,
     string? Pregunta,
     string? Persona = null,
-    IReadOnlyList<OpcionAclaracion>? Opciones = null)
+    IReadOnlyList<OpcionAclaracion>? Opciones = null,
+    int Intervalo = 1)
 {
     public bool Completo => Faltan.Count == 0;
 }

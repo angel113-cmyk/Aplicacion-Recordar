@@ -39,6 +39,9 @@ public static class FormatoFechas
     /// <summary>"Cada día", "Cada semana", "Cada mes, día 30", "Cada año"; vacío si no se repite.</summary>
     public static string EtiquetaRepeticion(Recordatorio r) => r.Repeticion switch
     {
+        Repeticion.Diaria when r.Intervalo > 1 => $"Cada {r.Intervalo} días",
+        Repeticion.Semanal when r.Intervalo > 1 => $"Cada {r.Intervalo} semanas",
+        Repeticion.Mensual when r.Intervalo > 1 => $"Cada {r.Intervalo} meses",
         Repeticion.Diaria => "Cada día",
         Repeticion.Semanal => "Cada semana",
         Repeticion.Mensual when r.FechaHora is not null => $"Cada mes, día {r.FechaHora.Value.Day}",

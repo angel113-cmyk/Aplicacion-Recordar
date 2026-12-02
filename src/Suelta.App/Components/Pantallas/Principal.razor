@@ -17,7 +17,7 @@ else if (Pendiente is not null)
     @* ---------- PREGUNTA: falta un dato (HU-12, HU-13, HU-14) ---------- *@
     var pendiente = Pendiente;
     var info = CategoriaInfo.De(pendiente.Categoria);
-    var repeticion = FormatoFechas.EtiquetaRepeticion(new Recordatorio { Repeticion = pendiente.Repeticion });
+    var repeticion = FormatoFechas.EtiquetaRepeticion(new Recordatorio { Repeticion = pendiente.Repeticion, Intervalo = pendiente.Intervalo });
     var faltaDia = pendiente.Faltan.Contains(DatoFaltante.Dia);
     var primeroFalta = pendiente.Faltan[0];
 
@@ -162,6 +162,7 @@ else if (_vista == Vista.Hablar)
                         @foreach (var r in Proximos)
                         {
                             <li>
+                                <button type="button" class="check check-claro" aria-label="Marcar como hecho" @onclick="() => HechoRapidoAsync(r)" @onclick:stopPropagation="true">@((MarkupString)Iconos.Svg("check", 16))</button>
                                 <span class="mini-punto"></span>
                                 <b>@r.Titulo</b>
                                 <span>@FormatoFechas.Cuando(r, _ahora)</span>
@@ -242,6 +243,17 @@ else if (_vista == Vista.Proximos)
             <p>@SubtituloProximos</p>
         </header>
 
+        @if (_conteos.Count > 1)
+        {
+            <div class="filtros">
+                <button type="button" class="filtro @(_filtroLista is null ? "activo" : "")" @onclick="() => _filtroLista = null">Todo</button>
+                @foreach (var c in _conteos)
+                {
+                    <button type="button" class="filtro @(_filtroLista == c.Info.Categoria ? "activo" : "")" @onclick="() => _filtroLista = c.Info.Categoria">@c.Info.Nombre</button>
+                }
+            </div>
+        }
+
         <div class="desplazable">
             @if (_cargado && _todos.Count == 0)
             {
@@ -274,7 +286,7 @@ else if (_vista == Vista.Proximos)
                     </div>
                 }
 
-                @foreach (var grupo in _grupos)
+                @foreach (var grupo in GruposLista)
                 {
                     <div class="grupo"><span>@grupo.Titulo</span><span>@grupo.Items.Count</span></div>
                     @foreach (var recordatorio in grupo.Items)
@@ -444,7 +456,14 @@ else
 
 @if (_toast is not null)
 {
-    <div class="toast" role="status">@_toast</div>
+    <div class="toast" role="status">
+        <span class="toast-ok">✓</span>
+        <span>@_toast</span>
+        @if (_toastAccion is not null)
+        {
+            <button type="button" @onclick="EjecutarAccionToastAsync">@_toastAccionTexto</button>
+        }
+    </div>
 }
 
 @code {
@@ -479,10 +498,21 @@ else
     }
 
     // "Toca en cualquier parte": empieza o termina la grabación desde el fondo del inicio.
-    private async Task AlTocarFondoAsync()
+    private async Task AlTocarFondoAsync(MouseEventArgs e)
     {
+        // El orbe va hasta donde se tocó, como en el prototipo.
+        if (_habla == Habla.Reposo) await Js("suelta.colocarOrbe", e.ClientX, e.ClientY);
         if (_habla is Habla.Reposo or Habla.Escuchando) await AlTocarMicrofonoAsync();
     }
+
+    // Sonidos, vibración y movimiento del orbe viven en sonidos.js; si falla no pasa nada.
+    private async Task Js(string funcion, params object[] args)
+    {
+        try { await JS.InvokeVoidAsync(funcion, args); }
+        catch (Exception) { }
+    }
+
+    private void Sonar(string nombre) => _ = Js("suelta.sonar", nombre);
 
     private List<Recordatorio> _todos = [];
     private List<GrupoRecordatorios> _grupos = [];
@@ -509,6 +539,14 @@ else
 
     private string? _toast;
     private int _toastId;
+    private string? _toastAccionTexto;
+    private Func<Task>? _toastAccion;
+
+    private Categoria? _filtroLista;
+
+    // Mi lista, con el filtro de tema que se eligió arriba (si el tema ya no tiene nada, vuelve a "Todo").
+    private IReadOnlyList<GrupoRecordatorios> GruposLista =>
+        AgrupadorLista.Agrupar(AgrupadorCategorias.Filtrar(_todos, _conteos.Any(c => c.Info.Categoria == _filtroLista) ? _filtroLista : null), _ahora);
 
     // Lo que se acaba de guardar: se muestra en "Listo. Ya lo soltaste." y Deshacer lo quita todo (HU-24).
     private List<Recordatorio> _ultimosGuardados = [];
@@ -550,6 +588,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        CategoriasAprendidas.Cargar();
         Voz.TextoParcial += AlLlegarTextoParcial;
         AperturaDesdeAviso.Solicitada += AlSolicitarApertura;
         NotificadorCambios.RecordatoriosCambiaron += AlCambiarDesdeAfuera;
@@ -595,7 +634,7 @@ else
 
     private RenderFragment Fila(Recordatorio r) =>
         @<TarjetaRecordatorio @key="r.Id" Recordatorio="r" Ahora="_ahora" Expandida="@(r.Id == _abrirId)"
-                              OnHecho="AbrirOpciones" OnEditar="Editar" OnEliminar="PedirEliminar" />;
+                              OnHecho="HechoRapidoAsync" OnOpciones="AbrirOpciones" OnEditar="Editar" OnEliminar="PedirEliminar" />;
 
     // La frase con lo que se entendió resaltado en amarillo, como en el prototipo.
     private static RenderFragment Resaltado(string texto) => builder =>
@@ -761,10 +800,26 @@ else
 
     private string Reloj => $"{_segundos / 60}:{_segundos % 60:00}";
 
+    // Corta solo la grabación tras 1,8 s sin palabras nuevas, o tras 8 s sin oír nada.
+    private System.Threading.Timer? _silencio;
+    private System.Threading.Timer? _sinVoz;
+
+    private System.Threading.Timer CortarEn(int milisegundos) =>
+        new(_ => InvokeAsync(async () =>
+        {
+            if (!_escuchando) return;
+            await AlSoltarMicrofonoAsync();
+            StateHasChanged();
+        }), null, milisegundos, Timeout.Infinite);
+
     private void ParaReloj()
     {
         _reloj?.Dispose();
         _reloj = null;
+        _silencio?.Dispose();
+        _silencio = null;
+        _sinVoz?.Dispose();
+        _sinVoz = null;
     }
 
     /// <summary>Un toque empieza a grabar y otro toque detiene y guarda.</summary>
@@ -800,6 +855,9 @@ else
         _reloj = new System.Threading.Timer(_ => InvokeAsync(() => { _segundos++; StateHasChanged(); }), null, 1000, 1000);
         StateHasChanged();
 
+        _sinVoz = CortarEn(8000);
+        Sonar("empezar");
+
         if (!await Voz.IniciarAsync())
         {
             ParaReloj();
@@ -815,8 +873,10 @@ else
         if (!_escuchando) return;
 
         ParaReloj();
+        _ = Js("suelta.centrarOrbe");
         var texto = await Voz.DetenerAsync();
         _escuchando = false;
+        if (texto.Length > 0) Sonar("detener");
 
         if (texto.Length == 0)
         {
@@ -847,7 +907,16 @@ else
 
     private void AlLlegarTextoParcial(string texto) => InvokeAsync(() =>
     {
-        if (_escuchando && Pendiente is null)
+        if (!_escuchando) return;
+
+        if (texto.Length > 0)
+        {
+            _sinVoz?.Dispose();
+            _silencio?.Dispose();
+            _silencio = CortarEn(1800);
+        }
+
+        if (Pendiente is null)
         {
             _texto = texto;
             StateHasChanged();
@@ -898,6 +967,15 @@ else
         try
         {
             _mensaje = null;
+
+            if (_lote.Count == 0 && ParserLocal.MotivoDeRechazo(texto) is { } motivo)
+            {
+                _hojaAbierta = false;
+                _texto = "";
+                _habla = Habla.Reposo;
+                _ = MostrarToastAsync(motivo);
+                return;
+            }
 
             if (_lote.Count == 0)
                 _lote = ParserLocal.InterpretarVarios(texto, ZonaLima.Ahora()).ToList();
@@ -972,6 +1050,7 @@ else
 
         await RecargarAsync();
         _mostrandoResultado = true;
+        Sonar("guardar");
 
         // Sin el permiso de alarmas exactas Android avisaría "alrededor" de la hora.
         if (!Estado.AvisoAlarmasYaMostrado && !PermisosApp.AlarmasExactasConcedidas())
@@ -1019,16 +1098,18 @@ else
     {
         r.Categoria = categoria;
         await Recordatorios.ActualizarAsync(r, ZonaLima.Ahora());
+        CategoriasAprendidas.Aprender(r.Titulo, categoria);
         _cambiandoTema.Remove(r.Id);
 
         await RecargarAsync();
-        _ = MostrarToastAsync($"Anotado. Ahora va en {CategoriaInfo.De(categoria).Nombre}.");
+        _ = MostrarToastAsync($"Anotado. La próxima vez irá a {CategoriaInfo.De(categoria).Nombre}.");
     }
 
     /// <summary>Deshacer quita todos los recordatorios que se guardaron juntos (HU-24).</summary>
     private async Task DeshacerAsync()
     {
         await Recordatorios.EliminarAsync(_ultimosGuardados, ZonaLima.Ahora());
+        Sonar("deshacer");
         _ultimosGuardados = [];
         _mostrandoResultado = false;
         _cambiandoTema.Clear();
@@ -1051,7 +1132,36 @@ else
         await RecargarAsync();
     }
 
-    // El círculo de cada fila abre la hoja de opciones (Hecho, Posponer, Cambiar, Dejar de repetir, Eliminar).
+    // El círculo marca hecho al toque y deja Deshacer; "Opciones" de la tarjeta abre la hoja (Posponer, Cambiar, Dejar de repetir, Eliminar).
+    private async Task HechoRapidoAsync(Recordatorio r)
+    {
+        var antes = r.FechaHora;
+        var ahora = ZonaLima.Ahora();
+        await Recordatorios.MarcarHechoAsync(r, ahora);
+        Sonar("hecho");
+        await RecargarAsync();
+
+        var seRepite = !r.Hecho;
+        async Task DeshacerHechoAsync()
+        {
+            if (seRepite)
+            {
+                r.FechaHora = antes;
+                await Recordatorios.ActualizarAsync(r, ZonaLima.Ahora());
+            }
+            else
+            {
+                await Recordatorios.DesmarcarHechoAsync(r, ZonaLima.Ahora());
+            }
+
+            Sonar("deshacer");
+            await RecargarAsync();
+        }
+
+        var mensaje = seRepite ? "Hecho. Vuelve " + FormatoFechas.Cuando(r, _ahora).Split(" · ")[0].ToLowerInvariant() + "." : "Listo. Una cosa menos.";
+        _ = MostrarToastAsync(mensaje, "Deshacer", DeshacerHechoAsync);
+    }
+
     private Recordatorio? _opciones;
 
     private void AbrirOpciones(Recordatorio r) => _opciones = r;
@@ -1062,6 +1172,7 @@ else
     {
         var r = _opciones!;
         _opciones = null;
+        Sonar("hecho");
         await AlternarHechoAsync(r);
     }
 
@@ -1070,6 +1181,7 @@ else
         var r = _opciones!;
         _opciones = null;
         await Recordatorios.PosponerHastaAsync(r, cuando, ZonaLima.Ahora());
+        Sonar("posponer");
 
         await RecargarAsync();
         _ = MostrarToastAsync($"Listo. Te aviso de nuevo: {FormatoFechas.DiaMesCorto(cuando)} {cuando:HH:mm}");
@@ -1119,24 +1231,37 @@ else
         if (_porEliminar is null) return;
 
         await Recordatorios.EliminarAsync([_porEliminar], ZonaLima.Ahora());
+        Sonar("eliminar");
         _porEliminar = null;
 
         await RecargarAsync();
         _ = MostrarToastAsync("Recordatorio eliminado correctamente");
     }
 
-    private async Task MostrarToastAsync(string mensaje)
+    private async Task MostrarToastAsync(string mensaje, string? accion = null, Func<Task>? alAccion = null)
     {
         var id = ++_toastId;
         _toast = mensaje;
+        _toastAccionTexto = accion;
+        _toastAccion = alAccion;
         await InvokeAsync(StateHasChanged);
 
-        await Task.Delay(3000);
+        await Task.Delay(accion is null ? 3000 : 5000);
 
         // Si apareció otro mensaje mientras tanto, ese se encarga de sí mismo.
         if (id != _toastId) return;
         _toast = null;
+        _toastAccion = null;
         await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task EjecutarAccionToastAsync()
+    {
+        var accion = _toastAccion;
+        _toastId++;
+        _toast = null;
+        _toastAccion = null;
+        if (accion is not null) await accion();
     }
 
     // ---- aviso de notificaciones (HU-02) ----

@@ -1721,6 +1721,92 @@ svg.i {
 }
 
 /* Quien pide menos movimiento en su teléfono no ve ondas, latidos ni caídas. */
+
+/* ---------- aviso arriba, con ✓ ámbar y acción (como el prototipo) ---------- */
+
+.toast {
+    top: calc(14px + var(--seguro-arriba));
+    bottom: auto;
+    left: 0;
+    right: 0;
+    margin: 0 auto;
+    width: max-content;
+    max-width: calc(100% - 28px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.96);
+    color: var(--tinta);
+    padding: 10px 16px 10px 10px;
+    border-radius: 24px;
+    text-align: left;
+    line-height: 1.25;
+    box-shadow: 0 10px 30px rgba(20, 12, 90, 0.28);
+}
+
+.toast-ok {
+    flex: 0 0 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--ambar);
+    color: var(--tinta);
+    display: grid;
+    place-items: center;
+    font-weight: 900;
+    font-size: 0.95rem;
+}
+
+.toast button {
+    margin-left: 4px;
+    padding: 4px 6px;
+    color: var(--indigo);
+    font-weight: 800;
+    text-decoration: underline;
+}
+
+/* ---------- Mi lista: filtros por tema ---------- */
+
+.filtros {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 0 0 10px;
+    flex: none;
+}
+
+.filtro {
+    flex: none;
+    padding: 9px 16px;
+    border-radius: 99px;
+    background: var(--blanco);
+    font-weight: 800;
+    font-size: 0.9rem;
+    color: var(--tinta-suave);
+}
+
+.filtro.activo {
+    background: var(--tinta);
+    color: #fff;
+}
+
+/* círculo para marcar hecho en la mini-lista del inicio */
+.check-claro {
+    width: 30px;
+    height: 30px;
+    border-color: rgba(255, 255, 255, 0.7);
+}
+
+.check-claro:active {
+    background: rgba(255, 255, 255, 0.35);
+    border-color: #fff;
+    color: #fff;
+}
+
+.escenario {
+    transform: translate(var(--ox, 0px), var(--oy, 0px));
+    transition: flex-basis 0.5s ease, transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .anillo,
     .orbe,
