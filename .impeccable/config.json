@@ -8,6 +8,15 @@
         "value": "inter",
         "createdAt": "2026-12-02T22:16:46.155Z",
         "reason": "Inter is the app's brand font: bundled in wwwroot/fonts (with its license) and used by the user's own Suelta prototype; I did not change it this session, no user confirmation on the font itself"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "src/Suelta.App/obj/Release/net10.0-android/assets/wwwroot/index.html"
+        ],
+        "createdAt": "2026-12-02T22:19:52.601Z",
+        "reason": "Generated build copy under obj/. The app's only pulsing dot is the recording indicator (.punto-rec), tied to live microphone state; not user-confirmed"
       }
     ]
   }
