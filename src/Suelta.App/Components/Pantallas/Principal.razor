@@ -58,6 +58,16 @@ else if (Pendiente is not null)
                 </div>
             }
 
+            @if (primeroFalta == DatoFaltante.Accion && (pendiente.Opciones is not { Count: > 0 } || _modoOtro))
+            {
+                @* Sin botones para elegir: se escribe qué recordar y "Listo" lo guarda. *@
+                <div class="respuesta-rapida">
+                    <input class="campo" placeholder="Ej: ir al médico" aria-label="Qué quieres recordar"
+                           @bind="_texto" @bind:event="oninput" />
+                    <button type="button" class="boton-primario" disabled="@(_texto.Trim().Length == 0 || _guardando)" @onclick="GuardarDesdeHojaAsync">Listo</button>
+                </div>
+            }
+
             @if (primeroFalta == DatoFaltante.Dia)
             {
                 <div class="opciones">
@@ -89,10 +99,11 @@ else if (Pendiente is not null)
 else if (_mostrandoResultado)
 {
     @* ---------- RESULTADO: "Listo. Ya lo soltaste." (HU-24) ---------- *@
-    <section class="pantalla profunda resultado">
+    @* Si se toca algo aquí, ya no vuelve solo: se está revisando lo guardado. *@
+    <section class="pantalla profunda resultado" @onclick="() => _resultadoId++">
         <div class="resultado-cima">
             <div class="insignia">@((MarkupString)Iconos.Svg("check", 28))</div>
-            <h1 class="titular">@(_ultimosGuardados.Count > 1 ? $"Listo. {_ultimosGuardados.Count} cosas en su lugar." : "Listo. Ya lo soltaste.")</h1>
+            <h1 class="titular">@(FormatoFechas.DiasDeLaSemana(_ultimosGuardados) is { } dias ? $"Listo. {dias}." : _ultimosGuardados.Count > 1 ? $"Listo. {_ultimosGuardados.Count} cosas en su lugar." : "Listo. Ya lo soltaste.")</h1>
             <p class="subtitular">Guardado. Ya no tienes que acordarte</p>
         </div>
 
@@ -164,8 +175,10 @@ else if (_vista == Vista.Hablar)
                             <li>
                                 <button type="button" class="check check-claro" aria-label="Marcar como hecho" @onclick="() => HechoRapidoAsync(r)" @onclick:stopPropagation="true">@((MarkupString)Iconos.Svg("check", 16))</button>
                                 <span class="mini-punto"></span>
-                                <b>@r.Titulo</b>
-                                <span>@FormatoFechas.Cuando(r, _ahora)</span>
+                                <div class="mini-texto">
+                                    <b>@r.Titulo</b>
+                                    <span>@FormatoFechas.Cuando(r, _ahora)</span>
+                                </div>
                             </li>
                         }
                     </ul>
@@ -551,6 +564,8 @@ else
     // Lo que se acaba de guardar: se muestra en "Listo. Ya lo soltaste." y Deshacer lo quita todo (HU-24).
     private List<Recordatorio> _ultimosGuardados = [];
     private bool _mostrandoResultado;
+    private int _resultadoId;
+    private bool _grabacionAutomatica;
     private readonly HashSet<Guid> _cambiandoTema = [];
 
     private Recordatorio? _editando;
@@ -825,6 +840,7 @@ else
     /// <summary>Un toque empieza a grabar y otro toque detiene y guarda.</summary>
     private async Task AlTocarMicrofonoAsync()
     {
+        _grabacionAutomatica = false;
         if (_escuchando) await AlSoltarMicrofonoAsync();
         else await AlEmpezarMicrofonoAsync();
     }
@@ -882,7 +898,8 @@ else
         {
             _habla = Habla.Reposo;
             _texto = "";
-            _mensaje = "No te escuché, intenta otra vez";
+            // Si la app empezó a escuchar sola y no se dijo nada, no es un error.
+            _mensaje = _grabacionAutomatica ? null : "No te escuché, intenta otra vez";
             return;
         }
 
@@ -1058,6 +1075,22 @@ else
             Estado.AvisoAlarmasYaMostrado = true;
             _avisoAlarmas = true;
         }
+
+        _ = VolverAGrabarAsync(++_resultadoId);
+    }
+
+    // Tras ver "Listo" unos segundos, vuelve al orbe y escucha lo siguiente. Si no se dice nada, a los 8 s se apaga sola.
+    private async Task VolverAGrabarAsync(int id)
+    {
+        await Task.Delay(4000);
+        if (id != _resultadoId || !_mostrandoResultado || _avisoAlarmas) return;
+
+        _mostrandoResultado = false;
+        _cambiandoTema.Clear();
+        _vista = Vista.Hablar;
+        _grabacionAutomatica = true;
+        await AlEmpezarMicrofonoAsync();
+        StateHasChanged();
     }
 
     private void CerrarAvisoAlarmas() => _avisoAlarmas = false;
@@ -1286,6 +1319,7 @@ else
 
     public void Dispose()
     {
+        _resultadoId++;
         ParaReloj();
         Voz.TextoParcial -= AlLlegarTextoParcial;
         AperturaDesdeAviso.Solicitada -= AlSolicitarApertura;

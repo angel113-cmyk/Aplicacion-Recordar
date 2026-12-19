@@ -30,8 +30,8 @@
         <!-- Versions -->
         <!-- Cada APK/AAB para Google Play necesita un ApplicationVersion mayor que el anterior.
              La integración continua lo puede pasar con -p:ApplicationVersion=<número de ejecución>. -->
-        <ApplicationDisplayVersion>0.3.0</ApplicationDisplayVersion>
-        <ApplicationVersion>3</ApplicationVersion>
+        <ApplicationDisplayVersion>0.4.0</ApplicationDisplayVersion>
+        <ApplicationVersion>4</ApplicationVersion>
 
         <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
     </PropertyGroup>

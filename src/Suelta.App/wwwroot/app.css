@@ -806,9 +806,13 @@ svg.i {
     text-align: left;
 }
 
-.mini-lista b {
+.mini-texto {
     flex: 1;
     min-width: 0;
+}
+
+.mini-lista b {
+    display: block;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -816,8 +820,9 @@ svg.i {
     font-size: 1.02rem;
 }
 
-.mini-lista li > span:last-child {
-    flex: none;
+.mini-texto span {
+    display: block;
+    margin-top: 2px;
     font-weight: 700;
     font-size: 0.88rem;
     opacity: 0.85;
@@ -1494,6 +1499,24 @@ svg.i {
     background: var(--lavanda);
     color: var(--tinta);
     outline: none;
+}
+
+.respuesta-rapida {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.respuesta-rapida .campo {
+    flex: 1;
+    min-width: 0;
+}
+
+.respuesta-rapida .boton-primario {
+    flex: none;
+    width: auto;
+    margin: 0;
+    padding-inline: 22px;
 }
 
 .campo:focus {

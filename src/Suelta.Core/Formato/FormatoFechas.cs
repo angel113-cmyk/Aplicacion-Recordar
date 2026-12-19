@@ -50,6 +50,14 @@ public static class FormatoFechas
         _ => "",
     };
 
+    /// <summary>"De lunes a viernes" si son los 5 recordatorios semanales de una misma frase; si no, null.</summary>
+    public static string? DiasDeLaSemana(IReadOnlyList<Recordatorio> rs) =>
+        rs.Count == 5
+        && rs.All(r => r.Repeticion == Repeticion.Semanal && r.Titulo == rs[0].Titulo && r.FechaHora is not null)
+        && rs.Select(r => r.FechaHora!.Value.DayOfWeek).Distinct().Count(d => d is not DayOfWeek.Saturday and not DayOfWeek.Sunday) == 5
+            ? "De lunes a viernes"
+            : null;
+
     /// <summary>"Jueves 29 de octubre".</summary>
     public static string Cabecera(DateTime ahora) =>
         $"{DiasLargos[(int)ahora.DayOfWeek]} {ahora.Day} de {MesesLargos[ahora.Month - 1]}";
